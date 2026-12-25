@@ -1,0 +1,213 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — HOANG STUDIO
+// ===============================================================
+//
+// Collection: posts
+// Document ID: auto-generated {postId}
+// Fields:
+//   - title:       string    (required, 1..200 chars)
+//   - category:    string    (required, 1..60 chars)
+//   - version:     string    (required, 1..30 chars)
+//   - imageUrl:    string    (required, 0..350000 chars; http(s):// or data:image/*)
+//   - content:     string    (required, 1..20000 chars)
+//   - downloadUrl: string    (required, 1..2000 chars; http(s)://)
+//   - author:      string    (required, 1..100 chars, immutable after create)
+//   - downloads:   int       (required, >= 0; 0 on create; +1 on public increment)
+//   - createdAt:   timestamp (required, immutable after create, == request.time on create)
+//   - updatedAt:   timestamp (required, == request.time on create and admin update)
+//
+// Collection: stats
+// Document ID: site (single document: stats/site)
+// Fields:
+//   - totalVisits:    int (optional on partial merge create, >= 0)
+//   - totalDownloads: int (optional on partial merge create, >= 0)
+//
+// All other collections and documents are denied by default.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user is the verified HOANG STUDIO admin
+    function isAdmin() {
+      return isAuthenticated() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'nguyenhoang.gvcn@gmail.com';
+    }
+
+    // Ensure the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Ensure all required fields are present
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate string type and character length bounds
+    function validStringLength(value, minLen, maxLen) {
+      return value is string &&
+             value.size() >= minLen &&
+             value.size() <= maxLen;
+    }
+
+    // Validate http(s) URL format (blocks javascript: and other unsafe schemes)
+    function isValidHttpUrl(url) {
+      return url is string &&
+             (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    // Validate image URL: http(s)://, compressed data:image/* data URI, or empty string
+    function isValidImageUrl(url) {
+      return url is string &&
+             url.size() <= 350000 &&
+             (url.size() == 0 ||
+              isValidHttpUrl(url) ||
+              url.matches('^data:image/(jpeg|jpg|png|webp|gif|svg\\+xml)[;,].*'));
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidPost(data) {
+      let allowedFields = [
+        'title',
+        'category',
+        'version',
+        'imageUrl',
+        'content',
+        'downloadUrl',
+        'author',
+        'downloads',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             validStringLength(data.title, 1, 200) &&
+             validStringLength(data.category, 1, 60) &&
+             validStringLength(data.version, 1, 30) &&
+             isValidImageUrl(data.imageUrl) &&
+             validStringLength(data.content, 1, 20000) &&
+             validStringLength(data.downloadUrl, 1, 2000) &&
+             isValidHttpUrl(data.downloadUrl) &&
+             validStringLength(data.author, 1, 100) &&
+             data.downloads is int &&
+             data.downloads >= 0 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isPublicPostDownloadIncrement() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads']) &&
+             resource.data.downloads is int &&
+             request.resource.data.downloads is int &&
+             request.resource.data.downloads == resource.data.downloads + 1;
+    }
+
+    function isValidSiteStats(data) {
+      return hasOnlyAllowedFields(['totalVisits', 'totalDownloads']) &&
+             data.keys().size() >= 1 &&
+             (!('totalVisits' in data) || (data.totalVisits is int && data.totalVisits >= 0)) &&
+             (!('totalDownloads' in data) || (data.totalDownloads is int && data.totalDownloads >= 0));
+    }
+
+    // Public initial creation via setDoc(..., { merge: true }) with increment(1)
+    function isPublicSiteStatsInit(data) {
+      let initVisits = ('totalVisits' in data && data.totalVisits == 1) &&
+                       (!('totalDownloads' in data) || data.totalDownloads == 0);
+      let initDownloads = ('totalDownloads' in data && data.totalDownloads == 1) &&
+                          (!('totalVisits' in data) || data.totalVisits == 0);
+      return initVisits || initDownloads;
+    }
+
+    // Public atomic +1 increment on either totalVisits OR totalDownloads
+    // Handles the case where the incremented field did not yet exist on the document
+    function isPublicSiteStatsIncrement() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      let visitInc = affected.hasOnly(['totalVisits']) &&
+                     ((!('totalVisits' in resource.data) && request.resource.data.totalVisits == 1) ||
+                      ('totalVisits' in resource.data &&
+                       resource.data.totalVisits is int &&
+                       request.resource.data.totalVisits == resource.data.totalVisits + 1));
+      let downloadInc = affected.hasOnly(['totalDownloads']) &&
+                        ((!('totalDownloads' in resource.data) && request.resource.data.totalDownloads == 1) ||
+                         ('totalDownloads' in resource.data &&
+                          resource.data.totalDownloads is int &&
+                          request.resource.data.totalDownloads == resource.data.totalDownloads + 1));
+      return visitInc || downloadInc;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public software showcase posts
+    match /posts/{postId} {
+      // Public visitors can read and list posts (supports orderBy('createdAt', 'desc'))
+      allow read: if true;
+
+      // Only verified admin can create posts, starting at 0 downloads with server timestamps
+      allow create: if isAdmin() &&
+                       isValidPost(request.resource.data) &&
+                       request.resource.data.downloads == 0 &&
+                       request.resource.data.createdAt == request.time &&
+                       request.resource.data.updatedAt == request.time;
+
+      // Admin can edit post content while preserving createdAt and author;
+      // Public visitors can ONLY increment downloads by exactly +1
+      allow update: if isValidPost(request.resource.data) && (
+                         (isAdmin() &&
+                          request.resource.data.createdAt == resource.data.createdAt &&
+                          request.resource.data.author == resource.data.author &&
+                          request.resource.data.updatedAt == request.time) ||
+                         isPublicPostDownloadIncrement()
+                       );
+
+      // Only verified admin can delete posts
+      allow delete: if isAdmin();
+    }
+
+    // Site-wide visit & download counters (single document: stats/site)
+    match /stats/site {
+      // Public visitors can fetch site stats; collection listing is denied
+      allow get: if true;
+      allow list: if false;
+
+      // Admin or first-time public setDoc(..., { merge: true }) with increment(1)
+      allow create: if isValidSiteStats(request.resource.data) && (
+                         isAdmin() ||
+                         isPublicSiteStatsInit(request.resource.data)
+                       );
+
+      // Admin can update stats; public visitors can ONLY increment one counter by +1
+      allow update: if isValidSiteStats(request.resource.data) && (
+                         isAdmin() ||
+                         isPublicSiteStatsIncrement()
+                       );
+
+      // Prevent deletion of site-wide statistics
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny — Block all other collections and paths
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

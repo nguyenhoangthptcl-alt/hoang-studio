@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý bài đăng — HOANG STUDIO</title>
+  <link rel="icon" type="image/png" href="assets/logo-icon.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="aurora-bg" aria-hidden="true">
+    <div class="aurora-blob aurora-blob-1"></div>
+    <div class="aurora-blob aurora-blob-2"></div>
+  </div>
+  <div class="grid-overlay" aria-hidden="true"></div>
+
+  <!-- Navbar -->
+  <header class="navbar-wrap">
+    <nav class="navbar">
+      <a href="index.html" class="brand">
+        <div class="brand-mark brand-mark-img">
+          <img src="assets/logo-icon.png" alt="Logo HOANG STUDIO" />
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">HOANG STUDIO</span>
+          <span class="brand-sub">Trang Quản Trị Nội Dung</span>
+        </div>
+      </a>
+
+      <div class="nav-actions">
+        <span id="modeBadge" class="mode-pill">
+          <span class="mode-dot demo"></span>
+          <span>Đang kiểm tra...</span>
+        </span>
+        <button id="themeToggle" class="btn-icon" aria-label="Đổi giao diện Sáng/Tối"></button>
+        <a href="index.html" class="btn btn-secondary btn-sm">← Xem Trang chủ</a>
+        <button id="logoutBtn" class="btn btn-danger btn-sm" style="display: none;">Đăng xuất</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container admin-shell">
+    <!-- Mode Banner -->
+    <div id="modeBanner" class="admin-banner" style="display: none;"></div>
+
+    <!-- Auth Section (shown in Firebase Live mode when not signed in) -->
+    <section id="authSection" class="auth-card" style="display: none;">
+      <div class="brand-lockup-card" style="max-width: 190px;">
+        <img src="assets/logo.png" alt="Logo HOANG STUDIO" />
+      </div>
+      <h1 style="font-family: var(--font-display); font-size: 1.55rem; margin-bottom: 8px;">Đăng nhập Quản trị</h1>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 24px;">
+        Chỉ tài khoản chủ quản <strong>nguyenhoang.gvcn@gmail.com</strong> mới được phép tạo, sửa hoặc xóa bài đăng.
+      </p>
+
+      <button id="googleLoginBtn" class="btn btn-primary" style="width: 100%; margin-bottom: 18px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.24-.92 2.29-1.97 2.99v2.48h3.19c1.86-1.72 2.94-4.25 2.94-7.24 0-.41-.04-.82-.11-1.21z"/><path d="M12.17 22c2.66 0 4.89-.88 6.52-2.39l-3.19-2.48c-.88.59-2.01.94-3.33.94-2.56 0-4.73-1.73-5.51-4.05H3.37v2.55C4.99 19.79 8.32 22 12.17 22z"/><path d="M6.66 14.02c-.2-.59-.31-1.23-.31-1.89s.11-1.3.31-1.89V7.69H3.37A9.82 9.82 0 0 0 2.33 12.13c0 1.6.38 3.11 1.04 4.44l3.29-2.55z"/><path d="M12.17 6.19c1.45 0 2.75.5 3.77 1.48l2.83-2.83C17.05 3.24 14.82 2.26 12.17 2.26 8.32 2.26 4.99 4.47 3.37 7.69l3.29 2.55c.78-2.32 2.95-4.05 5.51-4.05z"/></svg>
+        Đăng nhập nhanh bằng Google
+      </button>
+
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 18px; color: var(--text-muted); font-size: 0.8rem;">
+        <div style="flex: 1; height: 1px; background: var(--border-subtle);"></div>
+        hoặc Email & Mật khẩu
+        <div style="flex: 1; height: 1px; background: var(--border-subtle);"></div>
+      </div>
+
+      <form id="emailLoginForm" style="text-align: left;">
+        <div class="form-group">
+          <label class="form-label" for="loginEmail">Email quản trị</label>
+          <input id="loginEmail" type="email" class="form-control" value="nguyenhoang.gvcn@gmail.com" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">Mật khẩu</label>
+          <input id="loginPassword" type="password" class="form-control" placeholder="Nhập mật khẩu Firebase Auth" required />
+        </div>
+        <button type="submit" class="btn btn-secondary" style="width: 100%;">Đăng nhập bằng Email</button>
+      </form>
+      <div id="authError" style="color: var(--danger); font-size: 0.85rem; margin-top: 14px;"></div>
+    </section>
+
+    <!-- Dashboard Section -->
+    <section id="dashboardSection" style="display: none;">
+      <!-- Mini Stats -->
+      <div class="bento-stats" style="margin-top: 0; margin-bottom: 28px;">
+        <div class="bento-card bento-span-4">
+          <div class="stat-header">
+            <span class="stat-label">Tổng số bài đăng</span>
+            <div class="stat-icon emerald">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="adminStatPosts">0</div>
+          <div class="stat-meta">Phần mềm đang hiển thị trên trang chủ</div>
+        </div>
+
+        <div class="bento-card bento-span-4">
+          <div class="stat-header">
+            <span class="stat-label">Tổng lượt truy cập</span>
+            <div class="stat-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="adminStatVisits">0</div>
+          <div class="stat-meta">Lượt khách ghé thăm HOANG STUDIO</div>
+        </div>
+
+        <div class="bento-card bento-span-4">
+          <div class="stat-header">
+            <span class="stat-label">Tổng lượt tải về</span>
+            <div class="stat-icon blue">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            </div>
+          </div>
+          <div class="stat-value" id="adminStatDownloads">0</div>
+          <div class="stat-meta">Tổng lượt bấm tải Google Drive</div>
+        </div>
+      </div>
+
+      <!-- Main 2-Column Workspace -->
+      <div class="admin-grid">
+        <!-- Left: Create / Edit Post Form -->
+        <div class="panel">
+          <div class="panel-title">
+            <span id="formHeading">Tạo bài đăng phần mềm mới</span>
+            <button id="cancelEditBtn" type="button" class="btn btn-ghost btn-sm" style="display: none;">
+              Hủy chỉnh sửa
+            </button>
+          </div>
+
+          <form id="postForm">
+            <input type="hidden" id="editingPostId" value="" />
+
+            <div class="form-group">
+              <label class="form-label" for="postTitle">Tiêu đề phần mềm / bài viết *</label>
+              <input
+                type="text"
+                id="postTitle"
+                class="form-control"
+                placeholder="Ví dụ: HS-Exam Pro — Phần mềm trộn đề trắc nghiệm"
+                required
+              />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="postCategory">Danh mục</label>
+                <select id="postCategory" class="form-control">
+                  <option value="Giáo dục">Giáo dục</option>
+                  <option value="Tiện ích">Tiện ích</option>
+                  <option value="Ứng dụng Web">Ứng dụng Web</option>
+                  <option value="Công cụ AI">Công cụ AI</option>
+                  <option value="Phần mềm khác">Phần mềm khác</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="postVersion">Phiên bản</label>
+                <input type="text" id="postVersion" class="form-control" placeholder="v1.0" value="v1.0" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="postImageUrl">Hình ảnh minh họa</label>
+              <div class="image-upload-row">
+                <input
+                  type="text"
+                  id="postImageUrl"
+                  class="form-control"
+                  placeholder="Dán link ảnh (hoặc link chia sẻ ảnh Google Drive)..."
+                />
+                <label for="postImageFile" class="btn btn-secondary btn-sm" style="cursor: pointer; flex-shrink: 0;">
+                  Tải ảnh lên
+                </label>
+                <input type="file" id="postImageFile" accept="image/*" style="display: none;" />
+              </div>
+              <div class="form-hint">
+                Có thể dán link ảnh trực tiếp, link ảnh Google Drive, hoặc chọn ảnh từ máy (tự động nén siêu nhẹ để lưu miễn phí).
+              </div>
+              <div id="imagePreviewBox" class="image-preview-box">
+                Xem trước hình ảnh minh họa (16:9)
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="postDownloadUrl">Link tải phần mềm (Google Drive) *</label>
+              <input
+                type="url"
+                id="postDownloadUrl"
+                class="form-control"
+                placeholder="https://drive.google.com/file/d/..."
+                required
+              />
+              <div class="form-hint">
+                Mẹo: Trong Google Drive, hãy bật quyền chia sẻ file là <strong>"Bất kỳ ai có đường liên kết đều có thể xem"</strong>.
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="postContent">Nội dung bài viết *</label>
+              <div class="editor-toolbar">
+                <button type="button" class="editor-btn" data-insert="## Tiêu đề mục\n">+ Tiêu đề mục</button>
+                <button type="button" class="editor-btn" data-insert="**Chữ in đậm**">In đậm</button>
+                <button type="button" class="editor-btn" data-insert="- Tính năng nổi bật: ">+ Gạch đầu dòng</button>
+              </div>
+              <textarea
+                id="postContent"
+                class="form-control"
+                placeholder="Mô tả chi tiết tính năng, hướng dẫn cài đặt, yêu cầu hệ thống..."
+                required
+              ></textarea>
+            </div>
+
+            <button id="submitPostBtn" type="submit" class="btn btn-primary" style="width: 100%; padding: 13px 20px;">
+              Đăng bài viết mới
+            </button>
+          </form>
+        </div>
+
+        <!-- Right: Existing Posts List -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>Danh sách bài đăng</span>
+            <span id="postCountBadge" class="badge badge-version">0 bài</span>
+          </div>
+
+          <div class="form-group">
+            <input
+              type="text"
+              id="adminSearchInput"
+              class="form-control"
+              placeholder="Lọc nhanh bài viết theo tiêu đề..."
+            />
+          </div>
+
+          <div id="adminPostList" class="admin-post-list">
+            <div style="text-align: center; padding: 32px; color: var(--text-muted);">
+              Đang tải danh sách bài viết...
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
